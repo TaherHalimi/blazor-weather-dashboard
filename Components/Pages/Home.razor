@@ -1,0 +1,91 @@
+﻿@page "/"
+@inject WeatherService Weather
+
+<PageTitle>Weather dashboard</PageTitle>
+
+<h1>Weather dashboard</h1>
+
+<form class="row g-2 mb-4" @onsubmit="Search" @onsubmit:preventDefault>
+    <div class="col-auto flex-grow-1">
+        <input class="form-control" placeholder="City, e.g. Berlin" @bind="cityName" />
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-primary" type="submit" disabled="@loading">Search</button>
+    </div>
+</form>
+
+@if (loading)
+{
+    <p>Loading...</p>
+}
+else if (error is not null)
+{
+    <div class="alert alert-warning">@error</div>
+}
+else if (report is not null)
+{
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2 class="card-title h4">@report.City.Name, @report.City.Country</h2>
+            <p class="display-5 mb-1">@report.Current.Temperature.ToString("0.#") °C</p>
+            <p class="mb-0">
+                @WeatherService.Describe(report.Current.WeatherCode) · Wind @report.Current.WindSpeed.ToString("0") km/h
+            </p>
+            <small class="text-muted">Updated @report.Current.Time.ToString("ddd HH:mm")</small>
+        </div>
+    </div>
+
+    <h3 class="h5">7-day forecast</h3>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr><th>Day</th><th>Conditions</th><th>High</th><th>Low</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var day in report.Daily)
+                {
+                    <tr>
+                        <td>@day.Date.ToString("ddd d MMM")</td>
+                        <td>@WeatherService.Describe(day.WeatherCode)</td>
+                        <td>@day.TempMax.ToString("0.#") °C</td>
+                        <td>@day.TempMin.ToString("0.#") °C</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private string cityName = "";
+    private bool loading;
+    private string? error;
+    private WeatherReport? report;
+
+    private async Task Search()
+    {
+        if (string.IsNullOrWhiteSpace(cityName))
+        {
+            error = "Type a city name first.";
+            report = null;
+            return;
+        }
+
+        loading = true;
+        error = null;
+        report = null;
+        try
+        {
+            report = await Weather.GetWeatherAsync(cityName.Trim());
+            if (report is null) error = $"No city found for \"{cityName.Trim()}\".";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Could not reach Open-Meteo. Check your connection and try again.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}
